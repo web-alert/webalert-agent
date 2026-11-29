@@ -4,10 +4,12 @@ Releases of the [Webalert](https://web-alert.io) server agent. This repository
 holds the release files only: the source is not public yet.
 
 `webalert-agent` reports a Linux server's health to Webalert: CPU, memory,
-disks, network and the systemd services you choose. Webalert shows the server
-under **Servers** and alerts you, through your channels and on-call schedules,
-when a disk fills up, memory runs out, a service fails or the server stops
-reporting. It is one small static binary run by systemd as an unprivileged
+disks and disk I/O, network, the systemd services you choose and, if you turn
+them on, error lines from your logs and the state of your Docker containers.
+Webalert shows the server under **Servers** and alerts you, through your
+channels and on-call schedules, when a disk fills up or turns read-only,
+memory runs out, a process is killed for memory, a service or container
+fails, errors pile up in a log or the server stops reporting. It is one small static binary run by systemd as an unprivileged
 user. It only makes outbound HTTPS requests to the Webalert API and listens on
 no port.
 
@@ -32,7 +34,7 @@ and the enrollment, and restarts the agent if it was running.
 A specific version:
 
 ```sh
-curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sudo WEBALERT_AGENT_VERSION=0.1.0 sh
+curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sudo WEBALERT_AGENT_VERSION=0.3.0 sh
 ```
 
 ### Read it before running it
@@ -81,7 +83,7 @@ To check a release and install from it without `install.sh` (OpenSSL 1.1.1 or
 later; macOS's LibreSSL cannot check Ed25519, use Homebrew's `openssl@3`):
 
 ```sh
-V=0.1.0
+V=0.3.0
 A=$(uname -m)    # x86_64 or aarch64
 B=https://github.com/CasperKN/webalert-agent/releases/download/v$V
 curl -fsSL --remote-name-all "$B/webalert-agent-$V-$A.tar.gz" "$B/SHA256SUMS" "$B/SHA256SUMS.sig"
@@ -98,7 +100,7 @@ openssl pkeyutl -verify -pubin -inkey release-signing.pub.pem -rawin -in SHA256S
 #   Signature Verified Successfully
 
 sha256sum -c --ignore-missing SHA256SUMS
-#   webalert-agent-0.1.0-x86_64.tar.gz: OK
+#   webalert-agent-0.3.0-x86_64.tar.gz: OK
 
 tar xzf "webalert-agent-$V-$A.tar.gz"
 cd "webalert-agent-$V-$A"
@@ -112,16 +114,28 @@ they were signed.
 
 Every 30 seconds (configurable), one sample of about 1 KB: CPU use, load and
 process count, memory and swap, out-of-memory kills, network bytes in and out
-(loopback excluded), per disk the size, use, inodes and whether it is read-only,
-and for each service you list its state, restarts and memory. With the first
-report and when they change: hostname, OS, kernel, architecture, CPU count,
-memory size, boot time, whether the clock is NTP-synchronized and the server's
-IPv4 addresses. Enrollment sends a SHA-256 hash of `/etc/machine-id`, never the
-id itself.
+(loopback excluded), per disk the size, use, inodes, whether it is read-only
+and its reads and writes per second, and for each service you list its state,
+restarts and memory. With the first report and when they change: hostname, OS,
+kernel, architecture, CPU count, memory size, boot time, whether the clock is
+NTP-synchronized and the server's IPv4 addresses. Enrollment sends a SHA-256
+hash of `/etc/machine-id`, never the id itself.
 
-It does not read logs, files, environment variables or container contents, and
-it does not use the Docker socket. `webalert-agent preview` shows exactly what
-would be sent, without sending it.
+Two things are off until you turn them on in `/etc/webalert/agent.yaml`:
+
+- **Logs**: for the journald units and log files you list, the number of new
+  lines matching a pattern (errors by default). With `send_log_lines: true` it
+  also sends every matching line with its stack trace, for the searchable log
+  explorer in Webalert (kept 14 days), at most 1,000 lines per report. Before
+  sending it removes passwords, tokens, cookies, credentials in URLs, email
+  and IP addresses. That works by pattern, so check a server's lines with
+  `webalert-agent preview` first.
+- **Docker** (`docker: true`): per container its name, image, state, health,
+  restarts and exit code, read from the Docker socket. It never reads
+  container contents, environment variables or logs.
+
+It reads no other files. `webalert-agent preview` shows exactly what would be
+sent, without sending it.
 
 The full guide (configuration, commands, alerts, troubleshooting, security) is
 the `README.md` inside each package.
