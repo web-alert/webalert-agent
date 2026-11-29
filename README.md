@@ -1,0 +1,142 @@
+# webalert-agent
+
+Releases of the [Webalert](https://web-alert.io) server agent. This repository
+holds the release files only: the source is not public yet.
+
+`webalert-agent` reports a Linux server's health to Webalert: CPU, memory,
+disks, network and the systemd services you choose. Webalert shows the server
+under **Servers** and alerts you, through your channels and on-call schedules,
+when a disk fills up, memory runs out, a service fails or the server stops
+reporting. It is one small static binary run by systemd as an unprivileged
+user. It only makes outbound HTTPS requests to the Webalert API and listens on
+no port.
+
+## Install
+
+On the server:
+
+```sh
+curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sudo sh
+```
+
+The script checks the system, downloads the package for the server's
+architecture, checks the signature on `SHA256SUMS` with the Webalert release key
+built into the script, checks the package against `SHA256SUMS`, then installs
+it. It stops before changing anything if a check fails. Nothing is enrolled or
+started yet: the script prints the next steps, and the enroll command (with a
+one-time token) is in the Webalert app under **Servers**, **Add server**.
+
+To upgrade, run the same command again. It keeps `/etc/webalert/agent.yaml`
+and the enrollment, and restarts the agent if it was running.
+
+A specific version:
+
+```sh
+curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sudo WEBALERT_AGENT_VERSION=0.1.0 sh
+```
+
+### Read it before running it
+
+```sh
+curl -fsSLO https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh
+less install.sh
+sudo sh install.sh
+```
+
+## Supported systems
+
+x86_64 or aarch64 (arm64), with systemd and cgroup v2: Ubuntu 22.04 and later,
+Debian 11 and later, RHEL, Alma and Rocky 9, Amazon Linux 2023. The installer
+needs `curl` or `wget` and OpenSSL 1.1.1 or later (there on all of these; if
+not, it says how to install them).
+
+## Verify a download by hand
+
+Every release has:
+
+| File | What |
+|---|---|
+| `webalert-agent-<version>-x86_64.tar.gz` | the agent for x86_64, with its install files |
+| `webalert-agent-<version>-aarch64.tar.gz` | the same for aarch64 (arm64) |
+| `install.sh` | the installer above |
+| `release-signing.pub.pem` | the release signing public key (Ed25519) |
+| `SHA256SUMS` | SHA-256 of each file above |
+| `SHA256SUMS.sig` | Ed25519 signature of `SHA256SUMS` |
+
+The release key's fingerprint (SHA-256 of the DER public key) is:
+
+```
+3e081ae0977f839114fda6e13fbd80c5e5a413e92c2629a7b18aa0c52a2cf74c
+```
+
+The key itself:
+
+```
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAv5YxsdWMIQMOgswrDnRX2tk5LwOHAkD9M5uWB99P5/o=
+-----END PUBLIC KEY-----
+```
+
+To check a release and install from it without `install.sh` (OpenSSL 1.1.1 or
+later; macOS's LibreSSL cannot check Ed25519, use Homebrew's `openssl@3`):
+
+```sh
+V=0.1.0
+A=$(uname -m)    # x86_64 or aarch64
+B=https://github.com/CasperKN/webalert-agent/releases/download/v$V
+curl -fsSL --remote-name-all "$B/webalert-agent-$V-$A.tar.gz" "$B/SHA256SUMS" "$B/SHA256SUMS.sig"
+
+cat > release-signing.pub.pem <<'EOF'
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAv5YxsdWMIQMOgswrDnRX2tk5LwOHAkD9M5uWB99P5/o=
+-----END PUBLIC KEY-----
+EOF
+openssl pkey -pubin -in release-signing.pub.pem -outform DER | openssl dgst -sha256
+#   must end in 3e081ae0977f839114fda6e13fbd80c5e5a413e92c2629a7b18aa0c52a2cf74c
+
+openssl pkeyutl -verify -pubin -inkey release-signing.pub.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
+#   Signature Verified Successfully
+
+sha256sum -c --ignore-missing SHA256SUMS
+#   webalert-agent-0.1.0-x86_64.tar.gz: OK
+
+tar xzf "webalert-agent-$V-$A.tar.gz"
+cd "webalert-agent-$V-$A"
+sudo sh install.sh ./webalert-agent
+```
+
+If the signature check fails, do not install: something changed the files after
+they were signed.
+
+## What it collects
+
+Every 30 seconds (configurable), one sample of about 1 KB: CPU use, load and
+process count, memory and swap, out-of-memory kills, network bytes in and out
+(loopback excluded), per disk the size, use, inodes and whether it is read-only,
+and for each service you list its state, restarts and memory. With the first
+report and when they change: hostname, OS, kernel, architecture, CPU count,
+memory size, boot time, whether the clock is NTP-synchronized and the server's
+IPv4 addresses. Enrollment sends a SHA-256 hash of `/etc/machine-id`, never the
+id itself.
+
+It does not read logs, files, environment variables or container contents, and
+it does not use the Docker socket. `webalert-agent preview` shows exactly what
+would be sent, without sending it.
+
+The full guide (configuration, commands, alerts, troubleshooting, security) is
+the `README.md` inside each package.
+
+## Uninstall
+
+```sh
+sudo webalert-agent-uninstall
+```
+
+It tells Webalert the server is going away (so nobody is alerted that it
+stopped reporting), then removes the service, the binary, `/etc/webalert`,
+`/var/lib/webalert-agent` and the `webalert-agent` user. The server's history
+stays in Webalert until you delete it there.
+
+## Questions and problems
+
+Email support@web-alert.io. Please do not open issues here for security problems: email them instead.
