@@ -13,9 +13,38 @@ fails, errors pile up in a log or the server stops reporting. It is one small st
 user. It only makes outbound HTTPS requests to the Webalert API and listens on
 no port.
 
+From 0.5.0 it can also fix things and watch anything: safe automatic fixes
+(disk cleanups, log rotation, certificate renewal), restarts you approve, local
+checks and custom metrics (Prometheus endpoints, access logs, MySQL/MariaDB,
+Postgres, Redis, JSON status pages), and with Webalert AI SRE an AI that
+diagnoses incidents and, on servers you put on Autopilot, runs safe fixes
+itself. All of that is off until root turns it on with one confirmed command
+on the server (see "Fixes, checks and metrics" below).
+
 ## Install
 
-On the server:
+The quickest way: in the Webalert app, **Servers**, **Add server**, copy the
+one line it shows and run it on the server. It installs, enrolls and starts the
+agent:
+
+```sh
+curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sudo sh -s -- --token wae_…
+```
+
+(The token is visible in `ps` and shell history while it runs; use
+`WEBALERT_TOKEN=wae_… ` in the environment or `--token-file FILE` to avoid
+that.)
+
+**Autoscaling groups** (AWS Auto Scaling, Google Cloud instance groups, Azure
+scale sets): put this in the launch template's user data with the group's key
+from the app. Each instance joins the group when it boots, and leaves quietly
+when it's removed:
+
+```sh
+curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sh -s -- --group-key wag_… --with-actions --with-config
+```
+
+To only install, without enrolling:
 
 ```sh
 curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sudo sh
@@ -24,9 +53,8 @@ curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/i
 The script checks the system, downloads the package for the server's
 architecture, checks the signature on `SHA256SUMS` with the Webalert release key
 built into the script, checks the package against `SHA256SUMS`, then installs
-it. It stops before changing anything if a check fails. Nothing is enrolled or
-started yet: the script prints the next steps, and the enroll command (with a
-one-time token) is in the Webalert app under **Servers**, **Add server**.
+it. It stops before changing anything if a check fails. Without `--token` or
+`--group-key` nothing is enrolled or started: the script prints the next steps.
 
 To upgrade, run the same command again. It keeps `/etc/webalert/agent.yaml`
 and the enrollment, and restarts the agent if it was running.
@@ -136,6 +164,26 @@ Two things are off until you turn them on in `/etc/webalert/agent.yaml`:
 
 It reads no other files. `webalert-agent preview` shows exactly what would be
 sent, without sending it.
+
+## Fixes, checks and metrics (0.5.0)
+
+- **Fixes**: a second service, `webalert-actions`, runs as root but only the
+  fixes listed in the root-owned `/etc/webalert/actions.yaml`, built from fixed
+  templates. Safe ones (cleanups, log rotation, certificate renewal) can run on
+  their own; restarts and AI-written scripts run only on an order signed by
+  Webalert after a person approved it, or by Autopilot if you allowed that on
+  the server. Every order is checked (signature, this machine, expiry,
+  single use), there are caps and a 7-day practice run, and everything is
+  logged.
+- **Checks and custom metrics**: read-only, on the server itself only
+  (localhost): health URLs, ports, backup age, processes, certificates,
+  Prometheus endpoints, access logs, MySQL/MariaDB, Postgres and Redis status.
+  Database passwords stay in a file on the server and are never sent.
+- **One confirmed command**: changes chosen in the app arrive as
+  `sudo webalert-agent actions apply CODE` or `sudo webalert-agent config apply
+  CODE`. Each shows the exact change and what the agent will newly read, and
+  asks before saving. Webalert can never change what runs on the server by
+  itself.
 
 The full guide (configuration, commands, alerts, troubleshooting, security) is
 the `README.md` inside each package.
