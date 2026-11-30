@@ -28,7 +28,7 @@ one line it shows and run it on the server. It installs, enrolls and starts the
 agent:
 
 ```sh
-curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sudo sh -s -- --token wae_…
+curl -fsSL https://web-alert.io/agent/releases/latest/download/install.sh | sudo sh -s -- --token wae_…
 ```
 
 (The token is visible in `ps` and shell history while it runs; use
@@ -41,13 +41,13 @@ from the app. Each instance joins the group when it boots, and leaves quietly
 when it's removed:
 
 ```sh
-curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sh -s -- --group-key wag_… --with-actions --with-config
+curl -fsSL https://web-alert.io/agent/releases/latest/download/install.sh | sh -s -- --group-key wag_… --with-actions --with-config
 ```
 
 To only install, without enrolling:
 
 ```sh
-curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sudo sh
+curl -fsSL https://web-alert.io/agent/releases/latest/download/install.sh | sudo sh
 ```
 
 The script checks the system, downloads the package for the server's
@@ -62,13 +62,13 @@ and the enrollment, and restarts the agent if it was running.
 A specific version:
 
 ```sh
-curl -fsSL https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh | sudo WEBALERT_AGENT_VERSION=0.3.0 sh
+curl -fsSL https://web-alert.io/agent/releases/latest/download/install.sh | sudo WEBALERT_AGENT_VERSION=0.3.0 sh
 ```
 
 ### Read it before running it
 
 ```sh
-curl -fsSLO https://github.com/CasperKN/webalert-agent/releases/latest/download/install.sh
+curl -fsSLO https://web-alert.io/agent/releases/latest/download/install.sh
 less install.sh
 sudo sh install.sh
 ```
@@ -113,7 +113,7 @@ later; macOS's LibreSSL cannot check Ed25519, use Homebrew's `openssl@3`):
 ```sh
 V=0.3.0
 A=$(uname -m)    # x86_64 or aarch64
-B=https://github.com/CasperKN/webalert-agent/releases/download/v$V
+B=https://web-alert.io/agent/releases/download/v$V
 curl -fsSL --remote-name-all "$B/webalert-agent-$V-$A.tar.gz" "$B/SHA256SUMS" "$B/SHA256SUMS.sig"
 
 cat > release-signing.pub.pem <<'EOF'
