@@ -10,13 +10,16 @@ Webalert shows the server under **Servers** and alerts you, through your
 channels and on-call schedules, when a disk fills up or turns read-only,
 memory runs out, a process is killed for memory, a service or container
 fails, errors pile up in a log or the server stops reporting. It is one small static binary run by systemd as an unprivileged
-user. It only makes outbound HTTPS requests to the Webalert API and listens on
-no port.
+user. It only makes outbound HTTPS requests to the Webalert API (and, if you
+add an AWS collector, to AWS for this instance's own metrics) and listens on
+no port unless you add a StatsD collector, which receives on the loopback
+only (or on addresses you allow in agent.yaml).
 
 From 0.5.0 it can also fix things and watch anything: safe automatic fixes
 (disk cleanups, log rotation, certificate renewal), restarts you approve, local
 checks and custom metrics (Prometheus endpoints, access logs, MySQL/MariaDB,
-Postgres, Redis, JSON status pages), and with Webalert AI SRE an AI that
+Postgres, Redis, JSON status pages; from 0.8.0 also StatsD, network driver
+statistics and AWS CloudWatch), and with Webalert AI SRE an AI that
 diagnoses incidents and, on servers you put on Autopilot, runs safe fixes
 itself. All of that is off until root turns it on with one confirmed command
 on the server (see "Fixes, checks and metrics" below).
@@ -140,7 +143,7 @@ they were signed.
 
 ## What it collects
 
-Every 30 seconds (configurable), one sample of about 1 KB: CPU use, load and
+Every 15 seconds (configurable), one sample of about 1 KB: CPU use, load and
 process count, memory and swap, out-of-memory kills, network bytes in and out
 (loopback excluded), per disk the size, use, inodes, whether it is read-only
 and its reads and writes per second, and for each service you list its state,
@@ -187,6 +190,61 @@ sent, without sending it.
 
 The full guide (configuration, commands, alerts, troubleshooting, security) is
 the `README.md` inside each package.
+
+## What's new in 0.8.0
+
+- **MySQL/MariaDB replication state** for every replication channel:
+  `mysql.replica.io_running`, `sql_running` and `running` (1 or 0), and the
+  last IO and SQL error numbers (numbers only, never the error text). A
+  named channel gets the label `channel`; a single-source replica keeps its
+  `mysql.replica.seconds_behind` series as before. On MariaDB 10.5 and
+  later, add `GRANT SLAVE MONITOR ON *.* TO 'webalert'@'localhost';` (the
+  collector's error says which grant is missing). Any other numeric column
+  of the replica status (positions, relay log space, ...) is available as
+  `mysql.replica.<column>` when the collector's `include` names it
+  (`mysql.replica.*_pos`, say); `mysql.replica.*` keeps the derived series
+  only, so the default set does not grow.
+- **`extra_counters`** for MySQL/MariaDB: counter globs added to the
+  default list, where `counters` replaces it.
+- **Buffer-pool rates by default:** `innodb_buffer_pool_reads`,
+  `_read_requests`, `_write_requests` and `_pages_flushed` are now counted
+  as per-second rates. Where one of these series already existed as a
+  gauge, it becomes a rate in place and its chart shows one step.
+- **`statsd` collector:** receives StatsD and DogStatsD on UDP, on the
+  loopback by default (port 8125), with tags as labels only when you list
+  them, percentiles and min, max, avg and sum for timers, counters as
+  per-second rates or per-interval counts (`counter_as`), and hard memory
+  caps. If another StatsD server holds the port, the collector says so: pick
+  another port.
+- **`ethtool` collector:** the network driver's own counters (`ethtool -S`),
+  such as the AWS ENA allowance counters (ENA 2.2.10 or later), read with an
+  ioctl: no command and no network call.
+- **`aws` collector:** CloudWatch metrics of this instance and its EBS
+  volumes (burst balance, status checks, volume status), with the instance's
+  own role; no AWS keys anywhere. The role needs `cloudwatch:GetMetricData`,
+  `ec2:DescribeVolumes` and `ec2:DescribeVolumeStatus`. About $0.09 per
+  metric a month at the default 300 s, billed to your AWS account. Webalert
+  asks only about this instance and its volumes, plus literal dimension
+  values you list in agent.yaml (`remote_config.aws_dimensions`, for example
+  an Auto Scaling group name).
+- **Two new allow words**, `statsd` and `aws`, for monitoring from
+  Webalert. They are never on by default: run `sudo webalert-agent config
+  allow CODE` again with a code that includes them. A word the agent does
+  not know is still an error that names it and lists the known words.
+  Each report also lists the collector types, keys and allow words this
+  agent accepts, so Webalert only offers what it can read.
+- **Upgrading from an install before 0.7.1:** the upgrade comments out
+  `interval: 30s` in agent.yaml when it is exactly that line (the old
+  installer's default), so the agent follows the 15-second interval
+  Webalert suggests. It prints that it did; any other interval you set
+  stays.
+- **Labels:** a quantile series always keeps its `quantile` label (before,
+  a series with many labels could merge p50, p95 and p99), and label names
+  Webalert would refuse are left out.
+- **Before downgrading** to an older version, run `config allow` again
+  without `statsd` and `aws`, and remove `aws_dimensions` and any 0.8.0
+  collector keys (`extra_counters`, `counter_as`, the new collector types)
+  from agent.yaml: older agents refuse to start on them.
 
 ## Uninstall
 
