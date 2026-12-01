@@ -191,6 +191,13 @@ sent, without sending it.
 The full guide (configuration, commands, alerts, troubleshooting, security) is
 the `README.md` inside each package.
 
+## What's new in 0.8.5
+
+- The one-line installer (`install.sh` from the release) takes
+  `--with-remote-config` and `--with-probes`, the options the Add server
+  command uses since 0.8.4. In 0.8.4 only the package's own `install.sh` took
+  them, so the one-line command stopped with "unknown option".
+
 ## What's new in 0.8.4
 
 - **Monitoring set up from the start.** `install.sh --token … --with-remote-config`
