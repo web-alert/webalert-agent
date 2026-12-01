@@ -191,6 +191,52 @@ sent, without sending it.
 The full guide (configuration, commands, alerts, troubleshooting, security) is
 the `README.md` inside each package.
 
+## What's new in 0.8.3
+
+- **Every service is watched on a new install.** `services: auto` watches
+  each enabled service and socket (and ones enabled later) and running
+  instances such as `postgresql@16-main`. It leaves out one-shot jobs, units a
+  timer or socket starts, units whose start condition failed and units that
+  have been off since boot. A unit that failed is always kept. An existing
+  `agent.yaml` keeps its own list; add `services: auto` to get the same, or
+  `services: { auto: true, include: [...], exclude: [...] }`.
+- **Standing fixes.** A new fix template, `run-script`, runs a script a person
+  approved once (by applying it with `sudo webalert-agent actions apply`)
+  whenever its trigger holds: a service down, a disk filling, a container
+  down. The script is checked against the denylist, runs with a timeout and
+  the usual cooldown and daily caps, and every run is in the audit log.
+  `actions apply` shows the script line by line before you confirm.
+- **Certificates.** `web_sites` shows the TLS certificate each nginx site
+  serves, and `cert_info` can read a certificate nginx serves wherever it is.
+- The denylist also refuses scripts that touch Webalert's own config or stop
+  its services. No new permissions, and the agent still listens on no port.
+
+## What's new in 0.8.2
+
+- **More memory headroom.** The `webalert-agent` and `webalert-actions`
+  services now allow up to 256 MB (`MemoryMax=256M`), with the kernel
+  reclaiming from 192 MB (`MemoryHigh=192M`), up from 64 MB. The agent itself
+  still uses about 10 MB, but `journalctl` (for journald log sources) and
+  probe commands run inside the same limit, and on a server with a few GB of
+  journal `journalctl` alone can map about 60 MB. On such servers 64 MB could
+  get the agent killed for running out of memory. The installer writes the new
+  limits when you upgrade.
+- Nothing else changes: no new permissions, and the agent still listens on no
+  port.
+
+## What's new in 0.8.1
+
+- **Webalert AI finds more to measure.** The `metrics_endpoints` probe also
+  asks `/actuator/prometheus`, `/q/metrics`, `/metrics/prometheus`, `/api/metrics`, `/debug/vars`, `/status?json`, `/stats`, `/nginx_status`, `/server-status?auto` and `/_cluster/health` (Spring Boot, Quarkus, Go expvar,
+  Elasticsearch and more), and looks at the ports your Docker containers
+  publish, named after the container. Ports a container does not publish are
+  listed so you know why they cannot be read: collectors read the loopback
+  only.
+- **`services_detect` names MongoDB, Elasticsearch/OpenSearch, RabbitMQ and
+  memcached** when they run, with where their metrics are.
+- Nothing else changes: no new permissions, and the agent still listens on no
+  port.
+
 ## What's new in 0.8.0
 
 - **MySQL/MariaDB replication state** for every replication channel:
