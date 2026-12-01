@@ -191,6 +191,22 @@ sent, without sending it.
 The full guide (configuration, commands, alerts, troubleshooting, security) is
 the `README.md` inside each package.
 
+## What's new in 0.8.4
+
+- **Monitoring set up from the start.** `install.sh --token … --with-remote-config`
+  (and `enroll --with-remote-config` with a token) lets Webalert add
+  collectors, checks and log watches on this server right after it connects,
+  as `config allow` would: read and measure only, files under `/var/log`, and
+  never a command. The Add server command has it while "Let Webalert set up
+  monitoring" is ticked. Turn it off any time with
+  `sudo webalert-agent config allow --off`.
+- **Webalert AI can look around from the start.** `install.sh --token … --with-probes`
+  writes an `actions.yaml` with only `allow_probes: true` (no fixes) when
+  there is none yet, and starts `webalert-actions`, so the first review can
+  run read-only probes (services, listeners, log samples, cron jobs, disk
+  use). An existing `actions.yaml` is never changed. The Add server command
+  has it while "Let Webalert AI look around the server" is ticked.
+
 ## What's new in 0.8.3
 
 - **Every service is watched on a new install.** `services: auto` watches
