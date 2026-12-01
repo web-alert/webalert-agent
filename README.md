@@ -191,6 +191,18 @@ sent, without sending it.
 The full guide (configuration, commands, alerts, troubleshooting, security) is
 the `README.md` inside each package.
 
+## What's new in 0.8.6
+
+- With `services: auto`, the agent now says which units auto found. Webalert
+  alerts on those only when they **fail** (crash, error exit, killed, timed
+  out) or keep restarting, not when they stop cleanly: a job that finished
+  (cloud-init, dmesg), a daemon idle until its socket wakes it (snapd), or a
+  stop on purpose. Services you list in `agent.yaml` (or under `include:`)
+  must keep running and still alert when they stop.
+- `services: auto` now also watches an enabled service that its socket starts
+  (docker, rsyslog). Services a timer or path starts are still left out.
+- The one-line installer's hints show the web-alert.io address.
+
 ## What's new in 0.8.5
 
 - The one-line installer (`install.sh` from the release) takes
