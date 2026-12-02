@@ -206,11 +206,23 @@ the `README.md` inside each package.
   needs the word `ecs` in `remote_config.allow`): desired, running and pending
   tasks per service, and whether a deployment failed. Numbers only: no task
   definitions, environment or event text leave the server.
-- **Kubernetes (coming to Webalert soon):** the agent can run in a cluster, as
-  a DaemonSet on every node and one read-only reader for the cluster's
-  workloads, installed with a Helm chart from `https://web-alert.io/agent/helm`
-  and the image `ghcr.io/web-alert/webalert-agent`. Adding a cluster in the
-  Webalert app opens shortly; until then there is nothing to install.
+- **Kubernetes:** the agent runs in a cluster (EKS, GKE, AKS, k3s, …) as a
+  DaemonSet on every node and one read-only reader for the cluster's
+  workloads. In Webalert: **Servers**, **Add server**, **A Kubernetes
+  cluster**. You get a key and one Helm command to run where `kubectl` reaches
+  the cluster:
+
+      helm repo add webalert https://web-alert.io/agent/helm
+      helm install webalert webalert/webalert-agent -n webalert --create-namespace \
+        --set groupKey=wag_...
+
+  Webalert then alerts per workload, never per pod: crash loops, OOM kills,
+  images that can't be pulled, pods that can't be scheduled, stuck rollouts,
+  too few replicas, nodes that are NotReady or under pressure, and failed
+  CronJobs, plus memory and CPU against limits and volumes filling up. Both
+  parts are read-only: they never read Secrets, ConfigMaps or pod logs. Each
+  node counts as a server; the cluster reader is free. The image is
+  `ghcr.io/web-alert/webalert-agent`.
 
 ## What's new in 0.8.6
 
