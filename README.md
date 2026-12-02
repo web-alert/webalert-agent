@@ -191,6 +191,27 @@ sent, without sending it.
 The full guide (configuration, commands, alerts, troubleshooting, security) is
 the `README.md` inside each package.
 
+## What's new in 0.9.0
+
+- **Docker 29:** the agent reports containers again on Docker 29, which sends
+  `"Ports": null` for a container without ports; 0.8.x reported none there.
+- **Containers by what they run, not their random names:** a container started
+  by ECS or Docker Compose is reported as its service (`<project>/<service>`, or
+  the ECS task family and container), with how many replicas run. A redeploy
+  that replaces the container no longer looks like one container stopping and
+  another starting.
+- **ECS services:** an AWS collector can read the services of the ECS cluster
+  the server belongs to (`sources: [ecs_services]`, with `ecs:ListServices` and
+  `ecs:DescribeServices` for the instance's role; set up from Webalert it also
+  needs the word `ecs` in `remote_config.allow`): desired, running and pending
+  tasks per service, and whether a deployment failed. Numbers only: no task
+  definitions, environment or event text leave the server.
+- **Kubernetes (coming to Webalert soon):** the agent can run in a cluster, as
+  a DaemonSet on every node and one read-only reader for the cluster's
+  workloads, installed with a Helm chart from `https://web-alert.io/agent/helm`
+  and the image `ghcr.io/web-alert/webalert-agent`. Adding a cluster in the
+  Webalert app opens shortly; until then there is nothing to install.
+
 ## What's new in 0.8.6
 
 - With `services: auto`, the agent now says which units auto found. Webalert
